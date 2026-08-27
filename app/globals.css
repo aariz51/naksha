@@ -205,3 +205,4 @@ button { cursor: pointer; }
 .heard-list em { font-style: normal; font-size: 11px; color: var(--ink-4); letter-spacing: .05em; text-transform: uppercase; }
 .heard-list span { font-size: 15px; font-weight: 640; color: var(--ink); }
 .heard-n { margin: 11px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.sw-built { background: #64748b; }

@@ -92,7 +92,14 @@ export default function Check() {
       </div>
 
       <div style={{ marginTop: 26 }}>
-        <PlotScene input={p} verdict={verdict} />
+        <PlotScene
+          input={p}
+          verdict={verdict}
+          photoUrl={seen.length ? seen[seen.length - 1].url : null}
+          existingFloors={
+            seen.length ? seen[seen.length - 1].visibleFloors : null
+          }
+        />
       </div>
 
       <section style={{ marginTop: 30 }}>

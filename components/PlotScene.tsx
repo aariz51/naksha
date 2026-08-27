@@ -1,8 +1,8 @@
 "use client";
 
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls, Grid, Line, Html } from "@react-three/drei";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import * as THREE from "three";
 import type { PlotInput, PlanVerdict } from "@/lib/bylaws";
 
@@ -48,7 +48,7 @@ function Envelope({ v, input }: { v: PlanVerdict; input: PlotInput }) {
   );
 }
 
-function Proposed({ v, input }: { v: PlanVerdict; input: PlotInput }) {
+function Proposed({ v, input, existingFloors }: { v: PlanVerdict; input: PlotInput; existingFloors?: number | null }) {
   const { width, depth, setbackFront, setbackRear, setbackSide1, setbackSide2 } = input;
 
   const bw = Math.max(0.1, width - setbackSide1 - setbackSide2);
@@ -59,18 +59,45 @@ function Proposed({ v, input }: { v: PlanVerdict; input: PlotInput }) {
 
   const breaching = v.blockers > 0;
 
+  // When a photograph tells us how many floors already stand, the massing splits:
+  // what is built today is solid, what is being added is the thing under review.
+  const built = existingFloors && existingFloors > 0 ? Math.min(existingFloors, input.floors) : 0;
+  const perFloor = h / Math.max(1, input.floors);
+  const builtH = built * perFloor;
+  const newH = Math.max(0, h - builtH);
+
   return (
     <group>
-      <mesh position={[cx, h / 2, cz]} castShadow>
-        <boxGeometry args={[bw, h, bd]} />
-        <meshStandardMaterial
-          color={breaching ? "#f97316" : "#0ea5e9"}
-          transparent
-          opacity={0.82}
-          roughness={0.75}
-          metalness={0}
-        />
-      </mesh>
+      {built > 0 ? (
+        <>
+          <mesh position={[cx, builtH / 2, cz]}>
+            <boxGeometry args={[bw, builtH, bd]} />
+            <meshStandardMaterial color="#64748b" roughness={0.9} metalness={0} />
+          </mesh>
+          {newH > 0.05 ? (
+            <mesh position={[cx, builtH + newH / 2, cz]}>
+              <boxGeometry args={[bw, newH, bd]} />
+              <meshStandardMaterial
+                color={breaching ? "#f97316" : "#0ea5e9"}
+                transparent
+                opacity={0.7}
+                roughness={0.75}
+              />
+            </mesh>
+          ) : null}
+        </>
+      ) : (
+        <mesh position={[cx, h / 2, cz]}>
+          <boxGeometry args={[bw, h, bd]} />
+          <meshStandardMaterial
+            color={breaching ? "#f97316" : "#0ea5e9"}
+            transparent
+            opacity={0.82}
+            roughness={0.75}
+            metalness={0}
+          />
+        </mesh>
+      )}
       {/* floor lines, so the storey count is readable */}
       {Array.from({ length: Math.max(0, input.floors - 1) }, (_, i) => {
         const y = ((i + 1) * h) / input.floors;
@@ -121,7 +148,46 @@ function RoadEdge({ width, depth, roadWidth }: { width: number; depth: number; r
   );
 }
 
-export function PlotScene({ input, verdict }: { input: PlotInput; verdict: PlanVerdict }) {
+function SiteBoard({ url, width, depth }: { url: string; width: number; depth: number }) {
+  /* The applicant's own photograph, standing behind the plot like a survey
+     board. It is context, not geometry: it shows what is actually on the ground
+     next to what the bylaw allows, without pretending the photo was measured. */
+  const tex = useLoader(THREE.TextureLoader, url);
+  const w = Math.max(width, 8) * 0.95;
+  const h = w * 0.62;
+  // Off to one side and turned slightly inward, so the massing never occludes
+  // it. A board you cannot see is not a record.
+  return (
+    <group
+      position={[-(width / 2 + w * 0.62), h / 2 + 0.2, -depth * 0.18]}
+      rotation={[0, Math.PI / 5, 0]}
+    >
+      <mesh>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial map={tex} toneMapped={false} />
+      </mesh>
+      <lineSegments>
+        <edgesGeometry args={[new THREE.PlaneGeometry(w, h)]} />
+        <lineBasicMaterial color="#334155" />
+      </lineSegments>
+      <Html position={[0, -h / 2 - 0.5, 0]} center distanceFactor={26}>
+        <span className="scene-tag">your site photograph</span>
+      </Html>
+    </group>
+  );
+}
+
+export function PlotScene({
+  input,
+  verdict,
+  photoUrl,
+  existingFloors,
+}: {
+  input: PlotInput;
+  verdict: PlanVerdict;
+  photoUrl?: string | null;
+  existingFloors?: number | null;
+}) {
   const span = useMemo(
     () => Math.max(input.width, input.depth, verdict.envelope.maxHeight) * 1.9,
     [input.width, input.depth, verdict.envelope.maxHeight],
@@ -153,7 +219,12 @@ export function PlotScene({ input, verdict }: { input: PlotInput; verdict: PlanV
         <PlotOutline width={input.width} depth={input.depth} />
         <RoadEdge width={input.width} depth={input.depth} roadWidth={input.roadWidth} />
         <Envelope v={verdict} input={input} />
-        <Proposed v={verdict} input={input} />
+        <Proposed v={verdict} input={input} existingFloors={existingFloors} />
+        {photoUrl ? (
+          <Suspense fallback={null}>
+            <SiteBoard url={photoUrl} width={input.width} depth={input.depth} />
+          </Suspense>
+        ) : null}
 
         <OrbitControls
           enablePan={false}
@@ -168,7 +239,11 @@ export function PlotScene({ input, verdict }: { input: PlotInput; verdict: PlanV
 
       <div className="scene-legend">
         <span><i className="sw sw-env" />What the bylaw allows</span>
-        <span><i className={`sw ${verdict.blockers > 0 ? "sw-bad" : "sw-ok"}`} />What you have drawn</span>
+        {existingFloors && existingFloors > 0 ? (
+          <span><i className="sw sw-built" />Already built, from your photo</span>
+        ) : null}
+        <span><i className={`sw ${verdict.blockers > 0 ? "sw-bad" : "sw-ok"}`} />
+          {existingFloors && existingFloors > 0 ? "What you are adding" : "What you have drawn"}</span>
       </div>
     </div>
   );
