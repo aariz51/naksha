@@ -10,6 +10,12 @@ import { useCallback, useRef, useState } from "react";
  * somewhere the applicant can see and correct.
  */
 
+export interface Geo {
+  lat: number;
+  lon: number;
+  accuracy: number;
+}
+
 export interface Seen {
   stage: "bare-plot" | "foundation" | "under-construction" | "completed" | "unclear";
   visibleFloors: number | null;
@@ -40,7 +46,7 @@ export function SiteCapture({
   onSeen,
 }: {
   onHeard: (h: HeardPlot) => void;
-  onSeen: (s: Seen & { url: string; at: string }) => void;
+  onSeen: (s: Seen & { url: string; at: string; geo: Geo | null }) => void;
 }) {
   /* ---------------- voice ---------------- */
   const [vState, setVState] = useState<"idle" | "rec" | "busy">("idle");
@@ -92,18 +98,39 @@ export function SiteCapture({
   /* ---------------- photo ---------------- */
   const [pState, setPState] = useState<"idle" | "busy">("idle");
   const [pMsg, setPMsg] = useState<string | null>(null);
-  const [shots, setShots] = useState<(Seen & { url: string; at: string })[]>([]);
+  const [shots, setShots] = useState<(Seen & { url: string; at: string; geo: Geo | null })[]>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  /* A site photograph without a place and a time is just a picture. Coordinates
+     and a timestamp are what make it a record, and they are the two things a
+     phone can supply honestly. Failure is not fatal: the photo still counts,
+     the record just says the location was unavailable. */
+  const readGeo = () =>
+    new Promise<Geo | null>((resolve) => {
+      if (!navigator.geolocation) return resolve(null);
+      const done = (v: Geo | null) => resolve(v);
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          done({
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy),
+          }),
+        () => done(null),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+      );
+    });
 
   const sendPhoto = useCallback(async (f: File) => {
     setPState("busy"); setPMsg(null);
+    const geo = await readGeo();
     const fd = new FormData();
     fd.append("photo", f);
     try {
       const r = await fetch("/api/see", { method: "POST", body: fd });
       const d = await r.json();
       if (!r.ok) { setPMsg(d.error ?? "Could not read that photograph."); setPState("idle"); return; }
-      const rec = { ...(d as Seen), url: URL.createObjectURL(f), at: new Date().toISOString() };
+      const rec = { ...(d as Seen), url: URL.createObjectURL(f), at: new Date().toISOString(), geo };
       setShots((s) => [...s, rec].slice(-4));
       onSeen(rec);
       setPState("idle");
@@ -190,7 +217,12 @@ export function SiteCapture({
                 {s.visibleFloors !== null ? <em>{s.visibleFloors} floor{s.visibleFloors === 1 ? "" : "s"} visible</em> : null}
                 <p>{s.description}</p>
                 {s.problems.length ? <p className="shot-bad">Retake: {s.problems.join(", ")}</p> : null}
-                <p className="shot-at">{new Date(s.at).toLocaleString("en-IN")}</p>
+                <p className="shot-at">
+                  {new Date(s.at).toLocaleString("en-IN")}
+                  {s.geo
+                    ? ` · ${s.geo.lat.toFixed(5)}, ${s.geo.lon.toFixed(5)} (±${s.geo.accuracy} m)`
+                    : " · location unavailable"}
+                </p>
               </figcaption>
             </figure>
           ))}

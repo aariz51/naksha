@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { canAddFloor, checkPlan, type PlotInput } from "@/lib/bylaws";
-import { SiteCapture, type HeardPlot, type Seen } from "@/components/SiteCapture";
+import { SiteCapture, type HeardPlot, type Seen, type Geo } from "@/components/SiteCapture";
+import { PrecheckReport } from "@/components/PrecheckReport";
 
 // three.js has no business in the server bundle, and the canvas cannot render
 // during SSR anyway.
@@ -53,10 +54,29 @@ function Field({
 
 export default function Check() {
   const [p, setP] = useState<PlotInput>(START);
-  const set = (k: keyof PlotInput) => (n: number) =>
+  const set = (k: keyof PlotInput) => (n: number) => {
     setP((prev) => ({ ...prev, [k]: Number.isFinite(n) ? n : 0 }));
+    // A statement that no longer matches the figures on screen is worse than
+    // no statement, so editing a number retires the one already produced.
+    setDoc(null);
+  };
 
-  const [seen, setSeen] = useState<(Seen & { url: string; at: string })[]>([]);
+  const [seen, setSeen] = useState<(Seen & { url: string; at: string; geo: Geo | null })[]>([]);
+
+  /* The statement is produced on demand rather than continuously. Two reasons:
+     a reference number and a timestamp generated during render would differ
+     between server and client, and more importantly a document should be
+     something the applicant decides to create, not something that silently
+     follows every keystroke. */
+  const [doc, setDoc] = useState<{ refNo: string; generatedAt: string } | null>(null);
+  const prepare = () => {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+    setDoc({ refNo: `NK-${stamp}-${rand}`, generatedAt: d.toLocaleString("en-IN") });
+    // Let the section mount before we scroll to it.
+    setTimeout(() => document.getElementById("report")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
 
   const verdict = useMemo(() => checkPlan(p), [p]);
   const extra = useMemo(() => canAddFloor(p), [p]);
@@ -199,7 +219,39 @@ export default function Check() {
         </div>
       </section>
 
-      <div className="boundary" style={{ marginTop: 30 }}>
+      <section style={{ marginTop: 36 }} className="no-print">
+        <p className="kicker">Take it to the counter</p>
+        <h2 className="h2" style={{ fontSize: "clamp(24px,3vw,32px)" }}>
+          A one-page statement of what was checked.
+        </h2>
+        <p className="lead" style={{ fontSize: 16, marginTop: 10 }}>
+          Every figure you entered, every check it was measured against, the rule set
+          version, and your dated site photographs &mdash; on one printable page. It approves
+          nothing. It shows an officer that the file was checked before it was filed.
+        </p>
+        <div className="rep-actions">
+          <button type="button" className="btn btn-primary" onClick={prepare}>
+            {doc ? "Regenerate the statement" : "Prepare the statement"}
+          </button>
+          {doc ? (
+            <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
+              Print or save as PDF
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {doc ? (
+        <PrecheckReport
+          input={p}
+          verdict={verdict}
+          shots={seen}
+          refNo={doc.refNo}
+          generatedAt={doc.generatedAt}
+        />
+      ) : null}
+
+      <div className="boundary no-print" style={{ marginTop: 30 }}>
         <p>
           This is a prototype. It does not read your land, does not connect to any municipal
           system, and <strong style={{ color: "var(--ink)" }}>does not approve anything</strong>.

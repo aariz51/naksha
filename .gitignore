@@ -2,3 +2,14 @@ node_modules
 .next
 .vercel
 .env*.local
+
+# Demo video working files. Excluded deliberately, not incidentally:
+# video/ holds the voice reference recording used for the narration, and a
+# public copy of that file would let anyone clone the voice. The finished
+# videos live on YouTube; the raw segments have no business in git.
+video/
+*.wav
+*.mp4
+*.webm
+tsconfig.tsbuildinfo
+tests/audio/
