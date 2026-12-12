@@ -1,0 +1,1 @@
+Seven checks, against a rule set with a version stamp. Each one says what the rule wants, what your plan has, and the gap in centimetres.

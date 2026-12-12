@@ -1,0 +1,154 @@
+<!doctype html><meta charset="utf-8">
+<title>Naksha source</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#080d16;color:#f1f5f9;font-family:Inter,system-ui,sans-serif;
+       min-height:100vh;padding:56px 64px;display:flex;flex-direction:column;
+       justify-content:center}
+  .head{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+  .head svg{color:#5eead4}
+  .path{font-family:'JetBrains Mono',monospace;font-size:14px;color:#7d8ba0}
+  .path b{color:#5eead4;font-weight:500}
+  .note{font-size:15px;line-height:1.6;color:#b6c2d1;max-width:78ch;margin-bottom:22px}
+  pre{background:#0e1520!important;border:1px solid #1e2a3b;border-radius:14px;
+      padding:24px 26px;overflow:hidden}
+  code{font-family:'JetBrains Mono',monospace!important;font-size:14.5px;line-height:1.72;
+       background:transparent!important}
+  .hljs{background:transparent!important}
+  mark{background:rgba(94,234,212,.15);color:#7ff0dd;border-radius:4px;
+       padding:2px 5px;box-shadow:0 0 0 1px rgba(94,234,212,.25)}
+  .panel{display:none}
+  .panel.on{display:block}
+</style>
+<div class="head">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2.4" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+    <rect x="6.4" y="6" width="11.2" height="9.6" rx="1.1" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M4.6 19.1h14.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".4"/>
+  </svg>
+  <span class="path" id="path"></span>
+</div>
+<div class="note" id="note"></div>
+<div id="body"></div>
+<script>
+const PANELS = {
+  structure: {
+    path: 'naksha / <b>project structure</b>',
+    note: 'A Next.js app. The 3D envelope is react-three-fiber, kept deliberately plain.',
+    lang: 'typescript',
+    code: `app/
+  page.tsx              landing
+  check/page.tsx        the pre-check journey
+  api/listen/route.ts   speech  -> plot dimensions
+  api/see/route.ts      photo   -> site description
+components/
+  PlotScene.tsx         the envelope, in 3D
+  SiteCapture.tsx       microphone + camera
+  PrecheckReport.tsx    the printable statement
+lib/
+  bylaws.ts             the rule engine`
+  },
+  scene: {
+    path: 'components / <b>PlotScene.tsx</b>',
+    note: 'Two boxes. The translucent one is what the bylaw allows; the solid one is what was drawn.',
+    lang: 'typescript',
+    code: `function Envelope({ v, input }: { v: PlanVerdict; input: PlotInput }) {
+  const sb = v.envelope.setbacks;
+
+  // the buildable rectangle after setbacks come off each edge
+  const bw = Math.max(0.1, width - sb.side1 - sb.side2);
+  const bd = Math.max(0.1, depth - sb.front - sb.rear);
+  const h  = v.envelope.maxHeight;
+
+  return (
+    <group position={[cx, h / 2, cz]}>
+      <mesh>
+        <boxGeometry args={[bw, h, bd]} />
+        <meshStandardMaterial color="#4ade80" transparent opacity={0.1} />
+      </mesh>
+      {/* edges, because a translucent solid disappears behind
+          the building it is meant to constrain */}
+      <lineSegments>
+        <edgesGeometry args={[new THREE.BoxGeometry(bw, h, bd)]} />
+        <lineBasicMaterial color="#4ade80" opacity={0.8} transparent />
+      </lineSegments>
+    </group>
+  );
+}`
+  },
+  models: {
+    path: 'app / api / <b>two narrow jobs</b>',
+    note: 'Two OpenAI models. One turns speech into numbers; the other describes a photograph.',
+    lang: 'typescript',
+    code: `// api/listen/route.ts — speech, in any Indian language
+model: "gpt-4o-transcribe"
+// then the dimensions are pulled out of ordinary sentences,
+// converting feet and gaj to metres:
+//   "thirty by sixty, thirty foot road, three floors"
+//     -> { width: 9.14, depth: 18.29, roadWidth: 9.14, floors: 3 }
+
+
+// api/see/route.ts — the site photograph
+model: "gpt-4.1-mini"          // vision
+//   -> { stage, visibleFloors, description, usableAsRecord, problems }`
+  },
+  refuse: {
+    path: 'app / api / see / <b>route.ts</b>',
+    note: 'The constraint that matters. The model is told, in the system prompt, that it may not measure.',
+    lang: 'plaintext',
+    code: `const SYSTEM = \`You describe a photograph of a building plot or
+house for a municipal file.
+
+<<You are NOT measuring anything. Never estimate a dimension,
+a setback, an area or a height. If asked to, refuse in the
+description.>>
+
+Return ONLY JSON:
+  stage           "bare-plot" | "foundation" | "under-construction" | ...
+  visibleFloors   integer count of storeys you can actually see, or null
+  description     two sentences, describing only what is visible.
+  usableAsRecord  true only if this would serve as a dated site photograph
+  problems        what makes it unusable: "too dark", "motion blur", ...\``
+  },
+  engine: {
+    path: 'lib / <b>bylaws.ts</b>',
+    note: 'Every verdict is computed here, deterministically. No model is consulted, and every check is stamped.',
+    lang: 'typescript',
+    code: `export const BYLAW_VERSION   = "model-v2026.08.1";
+export const BYLAW_EFFECTIVE = "2026-08-01";
+
+export function checkPlan(input: PlotInput): PlanVerdict {
+  const base = { ruleVersion: BYLAW_VERSION };
+
+  checks.push({
+    ...base,
+    id: "far",
+    ruleId: "DCR-FAR",
+    label: "Floor area ratio",
+    status: proposedFloorArea > maxFloorArea ? "blocker" : "pass",
+    required: \`at most \${maxFloorArea} sq m, at FAR \${far}\`,
+    actual:   \`\${proposedFloorArea} sq m across \${floors} floors\`,
+    gap:      \`\${(proposedFloorArea - maxFloorArea)} sq m over\`,
+    remedy:   "Drop a floor, or reduce the footprint per floor.",
+  });
+}`
+  },
+};
+function show(k) {
+  const p = PANELS[k];
+  document.getElementById('path').innerHTML = p.path;
+  document.getElementById('note').textContent = p.note;
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let html = esc(p.code).replace(/&lt;&lt;([\s\S]*?)&gt;&gt;/g, '<mark>$1</mark>');
+  document.getElementById('body').innerHTML =
+    '<pre><code class="language-' + p.lang + '">' + html + '</code></pre>';
+  if (!/<mark>/.test(html)) {
+    document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+  }
+}
+window.show = show;
+show(new URLSearchParams(location.search).get('p') || 'structure');
+</script>

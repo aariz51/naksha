@@ -1,0 +1,1 @@
+Two OpenAI models do two narrow jobs. Transcription turns speech in any Indian language into numbers, converting feet and gaj. Vision describes the photograph and counts visible storeys.

@@ -1,0 +1,11 @@
+Naksha is a plan pre-check. It tells a homeowner what a building-plan file would be returned for, before they pay the fee and wait.
+
+Today that answer costs eight weeks: you file, then learn months later that your floor area was over the ceiling by twenty square metres, when arithmetic could have shown it instantly. Every authority already publishes these limits. What has never existed is a way to check yourself against them.
+
+Built with Codex, it uses two OpenAI models for two narrow jobs. You speak the plot in Hindi, Kannada, Tamil, Marathi, Bengali, Telugu or English, and gpt-4o-transcribe turns it into numbers, converting feet and gaj. A site photograph goes to gpt-4.1-mini, which describes the site and counts visible storeys, the fact most often disputed when a floor is added.
+
+Neither model decides anything. The vision prompt forbids estimating any dimension, because no phone photograph establishes a setback to the centimetre an inspector accepts. Every verdict comes from a deterministic rule engine: same numbers in, same answer out, each check stamped with the rule and version that produced it. Numbers heard are echoed back for correction: a misheard dimension entering silently is the worst failure here.
+
+The 3D view shows two boxes: the envelope the bylaw allows, and what you drew. If yours pokes out, that is your rejection, visible before anyone travels.
+
+It ends in a printable statement for the counter. It approves nothing: no phone can measure a setback, and this refuses to pretend otherwise.

@@ -1,0 +1,1 @@
+Your setbacks are correct here. It says so, and it tells you not to redraw them, because floor area is the thing sending this file back. Most people redraw the wrong part.

@@ -1,0 +1,1 @@
+Every verdict comes from a deterministic rule engine. Same numbers in, same answer out, each check carrying the rule and the rule set version that produced it.

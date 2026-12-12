@@ -1,0 +1,1 @@
+That was Kannada. Hindi, Tamil, Marathi, Bengali and Telugu all work, and feet and gaj are converted to metres for you. Every number it heard is shown back to you, because a machine mishearing sixty as seven is the worst thing that could happen here.

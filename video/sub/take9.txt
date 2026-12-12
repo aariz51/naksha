@@ -1,0 +1,1 @@
+It is a Next.js app, built with Codex throughout. The envelope is react-three-fiber, kept deliberately plain: a survey drawing in three dimensions, not an architectural render.
